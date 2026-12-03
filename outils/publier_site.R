@@ -10,6 +10,7 @@ unlink(appli, recursive = TRUE)
 dir.create(file.path(appli, "R"), recursive = TRUE)
 file.copy("app.R", appli)
 file.copy("R/donnees.R", file.path(appli, "R"))
+file.copy("resultats/carte_interactive/fond_pays.geojson", appli) # pays voisins de la carte simple
 
 # données lues et converties ici une fois pour toutes : le navigateur n'a plus qu'un fichier compact à ouvrir
 E <- charger("resultats/carte_interactive")

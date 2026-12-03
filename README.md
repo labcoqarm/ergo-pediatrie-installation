@@ -38,6 +38,7 @@ Les données de l'application sont déjà dans `resultats/carte_interactive/` : 
 | [FINESS](https://www.data.gouv.fr/fr/datasets/finess-extraction-du-fichier-des-etablissements/) | CAMSP, CMPP et SESSAD géolocalisés (structures qui orientent les enfants vers un ergothérapeute) |
 | Insee | Recensement 2022 (enfants par commune), Filosofi 2021 (niveau de vie), naissances 2008-2025, projections Omphale 2022 |
 | IGN | Admin Express (communes, intercommunalités, départements), ROUTE 500 (réseau routier) |
+| [Natural Earth](https://www.naturalearthdata.com/) | Pays voisins du fond « Carte simple » de l'application (domaine public) |
 
 Toutes ces données sont publiques. Les sources brutes (environ 1 Go) ne sont pas dans le dépôt : la chaîne les télécharge.
 
