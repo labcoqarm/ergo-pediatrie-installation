@@ -40,13 +40,13 @@ Les données de l'application sont déjà dans `resultats/carte_interactive/` : 
 | IGN | Admin Express (communes, intercommunalités, départements), ROUTE 500 (réseau routier) |
 | [Natural Earth](https://www.naturalearthdata.com/) | Pays voisins du fond « Carte simple » de l'application (domaine public) |
 
-Toutes ces données sont publiques. Les sources brutes (environ 1 Go) ne sont pas dans le dépôt : la chaîne les télécharge.
+Licences : RPPS, DREES, FINESS et Insee sous Licence Ouverte 2.0 (Etalab) ; Admin Express et ROUTE 500 de l'IGN sous Licence Ouverte 2.0 ; Natural Earth dans le domaine public. Les sources brutes (environ 1 Go) ne sont pas dans le dépôt : la chaîne les télécharge.
 
 ## Méthode
 
 1. Zone de chalandise de chaque commune. Les temps de route entre communes sont calculés sur le réseau ROUTE 500 (algorithme de Dijkstra), avec une vitesse par type de route, un recalage sur des trajets connus et quelques minutes ajoutées dans les communes denses. Une commune compte entièrement dans la zone d'une autre jusqu'à 10 minutes de route, puis de moins en moins jusqu'à 30 minutes. C'est le principe de l'APL de la DREES, étendu à 30 minutes parce que les séances d'ergothérapie sont hebdomadaires.
 2. Concurrence. Nombre d'ergothérapeutes libéraux accessibles pour 10 000 enfants, partagés avec les enfants de leur propre zone (méthode 2SFCA, la même que l'APL).
-3. Score communal (0-100). Concurrence 35 %, enfants dans la zone 20 %, évolution des naissances 15 %, niveau de vie 15 %, CAMSP, CMPP et SESSAD 15 %. Chaque indicateur est converti en rang (percentile) avant pondération. Les communes avec moins de 2 000 enfants dans leur zone n'ont pas de score : le marché est trop petit pour un cabinet.
+3. Score communal (0-100). Concurrence 35 %, enfants dans la zone 20 %, évolution des naissances 15 %, niveau de vie 15 %, CAMSP, CMPP et SESSAD 15 %. Chaque indicateur est converti en rang (percentile) avant pondération, sauf le nombre d'enfants dans la zone, ramené entre 0 et 1 avec un plafond à 30 000 enfants. Les communes avec moins de 2 000 enfants dans leur zone n'ont pas de score : le marché est trop petit pour un cabinet.
 4. Score départemental (0-100). Concurrence 35 %, évolution projetée des enfants 2024-2035 25 %, niveau de vie 15 %, croissance récente des ergothérapeutes libéraux 10 % (une forte croissance annonce de la concurrence), structures adresseuses 15 %.
 5. Projection 2030-2035. Enfants projetés (Omphale départemental, corrigé par l'évolution des naissances dans la zone, dans la limite de ±15 %) multipliés par la densité nationale actuelle. Deux hypothèses d'offre : figée au niveau de 2026, ou prolongeant la hausse 2016-2024 du département.
 

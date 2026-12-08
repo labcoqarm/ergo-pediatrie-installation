@@ -17,3 +17,4 @@ LISEZMOI.txt
 .Rhistory
 .RData
 __pycache__/
+*.pdf

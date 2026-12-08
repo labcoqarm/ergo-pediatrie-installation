@@ -20,8 +20,7 @@ ign <- function(couche, format) {
   paste0("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=", couche, "&STYLE=normal&FORMAT=", format, "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}")
 }
 # aucun de ces fonds ne demande de clé
-# « Carte simple » à la manière de Géoclip (CartoSanté, Observatoire des territoires) : mer bleu pâle, pays voisins gris, quelques villes,
-# aucune tuile à l'échelle nationale ; les fonds tuilés servent quand on zoome (le Plan IGN gris est le Plan IGN passé en niveaux de gris par le CSS)
+# « Carte simple » à la manière de Géoclip : mer bleu pâle, pays voisins gris, quelques villes, sans tuiles ; les fonds tuilés servent au zoom
 FONDS <- list(
   "Carte simple" = NULL,
   "Plan IGN gris" = list(ign("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"), "© IGN Géoplateforme"),
@@ -143,7 +142,7 @@ enfants <- function(g, i) {
 }
 
 positions <- function(g, ind, i) {
-  ind <- ind[ind$sens != 0, ] # population, nombre d'enfants... : ni bon ni mauvais
+  ind <- ind[ind$sens != 0, ] # population et nombre d'enfants : ni bons ni mauvais
   lignes <- lapply(seq_len(nrow(ind)), function(k) {
     v <- g[[ind$cle[k]]]
     if (is.na(v[i])) return(tags$tr(tags$td(ind$nom[k]), tags$td(), tags$td(class = "n", "–")))
@@ -386,12 +385,12 @@ server <- function(input, output, session) {
 
   observeEvent(input$aide, showModal(modalDialog(
     title = "Lire la carte", easyClose = TRUE, footer = modalButton("Fermer"),
-    p(strong("Zone d'une commune"), " : les communes d'où viendraient les familles. Jusqu'à 10 min de voiture, elles comptent entièrement ; ensuite de moins en moins, plus du tout à 30 min (à 20 min, pour moitié). C'est l'APL de la DREES, étendue à 30 min pour des séances hebdomadaires. Cliquer sur une commune montre sa zone en rose."),
-    p(strong("Couleurs"), " : six classes de même effectif ; le plus foncé est le plus favorable à une installation (le plus élevé pour la population ou le nombre d'enfants)."),
-    p(strong("Score communal"), " : concurrence 35 %, enfants 20 %, naissances 15 %, niveau de vie 15 %, CAMSP, CMPP et SESSAD 15 %, tous mesurés dans la zone. En gris : moins de 2 000 enfants dans la zone, trop peu pour un cabinet."),
-    p(strong("Score départemental"), " : concurrence 35 %, évolution des enfants 25 %, niveau de vie 15 %, croissance des ergos 10 %, CAMSP, CMPP et SESSAD 15 %."),
-    p(strong("Projection"), " : enfants projetés (Omphale, corrigé par les naissances locales) × densité nationale actuelle d'ergos libéraux. Deux offres : figée, ou prolongeant la hausse récente du département."),
-    p(strong("Limites"), " : le RPPS ne dit pas qui travaille avec des enfants ; les PCO TND et les ergos étrangers près des frontières ne sont pas comptés ; la moyenne nationale n'est pas une norme médicale. Sur de petits effectifs, les évolutions en % s'envolent (de 1 à 13 ergos : +1 200 %)."),
+    p("La zone d'une commune regroupe les communes d'où viendraient les familles. Jusqu'à 10 min de voiture, elles comptent entièrement, puis de moins en moins, et plus du tout à 30 min (à 20 min, pour moitié). C'est l'APL de la DREES, étendue à 30 min pour des séances hebdomadaires. Cliquer sur une commune montre sa zone en rose."),
+    p("Les couleurs forment six classes de même effectif. Le plus foncé est le plus favorable à une installation, ou le plus élevé pour la population et le nombre d'enfants."),
+    p("Le score communal pèse la concurrence pour 35 %, les enfants pour 20 %, les naissances, le niveau de vie et les CAMSP, CMPP et SESSAD pour 15 % chacun, tous mesurés dans la zone. Les communes en gris ont moins de 2 000 enfants dans leur zone, trop peu pour un cabinet."),
+    p("Le score départemental pèse la concurrence pour 35 %, l'évolution des enfants pour 25 %, le niveau de vie pour 15 %, la croissance des ergos pour 10 % et les CAMSP, CMPP et SESSAD pour 15 %."),
+    p("La projection multiplie les enfants projetés (Omphale, corrigé par les naissances locales) par la densité nationale actuelle d'ergos libéraux. L'offre est soit figée, soit prolongée au rythme de la hausse récente du département."),
+    p("Le RPPS ne dit pas qui travaille avec des enfants. Les PCO TND et les ergos étrangers près des frontières ne sont pas comptés, et la moyenne nationale n'est pas une norme médicale. Sur de petits effectifs, les évolutions en % s'envolent (de 1 à 13 ergos : +1 200 %)."),
     p(class = "gris", sources())
   )))
 }

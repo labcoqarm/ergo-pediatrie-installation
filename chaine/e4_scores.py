@@ -165,7 +165,7 @@ def run():
     pickle.dump(dict(com=com, dep=dep, epci=ep, ref=ref, editions=b["editions"]), open(C.CACHE / "scores.pkl", "wb"))
     top = com.dropna(subset=["score"]).query("pop22 >= 2000").nlargest(5, "score")
     print("  Meilleures communes : " + ", ".join(f"{r.nom} ({r.dep}) {r.score:.0f}" for r in top.itertuples()))
-    print(f"  -> {C.OUT / 'ergo_pediatrie.gpkg'} et 6 CSV")
+    print(f"  Écrits : {C.OUT / 'ergo_pediatrie.gpkg'} et 6 CSV")
     return True
 
 

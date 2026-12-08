@@ -71,7 +71,7 @@ def run(force=False):
         if k % 4000 == 0:
             print(f"    {k + len(s)}/{len(sources)} nœuds, {time.time() - t0:.0f} s")
     np.savez(SORTIE, i=np.concatenate(I), j=np.concatenate(J), t=np.concatenate(T), cle=cle)
-    print(f"  {sum(len(x) for x in I)} paires de communes en {time.time() - t0:.0f} s -> {SORTIE.name}")
+    print(f"  {sum(len(x) for x in I)} paires de communes en {time.time() - t0:.0f} s, écrites dans {SORTIE.name}")
     return True
 
 

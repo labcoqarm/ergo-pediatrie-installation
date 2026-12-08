@@ -1,5 +1,5 @@
 """
-e1 : sources -> donnees/brut/<source>/.
+e1 : téléchargement des sources dans donnees/brut/<source>/.
 
 data.gouv.fr et l'IGN ont un catalogue : la dernière édition y est trouvée seule. L'INSEE non : ses adresses sont dans config.FIXES. Une source n'est retéléchargée que si l'édition a changé (et, pour le RPPS, FINESS et la DREES, pas avant l'âge maximal fixé dans config).
 """
@@ -98,7 +98,7 @@ def extraire_7z(archive, dossier, motif):
 
 
 def compacter_route500(dossier):
-    """Ne garde que ce dont e3 a besoin : extrémités, type de route, longueur (1,3 Go -> environ 40 Mo)."""
+    """Ne garde que ce dont e3 a besoin : extrémités, type de route, longueur (1,3 Go ramenés à environ 40 Mo)."""
     import numpy as np
     import pyogrio
     import shapely

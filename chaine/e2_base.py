@@ -26,7 +26,7 @@ def norm(s):
 
 
 def arr_to_com(c):
-    """Arrondissements de Paris, Lyon, Marseille -> commune."""
+    """Arrondissements de Paris, Lyon et Marseille ramenés à leur commune."""
     c = str(c).zfill(5)
     if c.startswith("751"): return "75056"
     if c.startswith("6938"): return "69123"

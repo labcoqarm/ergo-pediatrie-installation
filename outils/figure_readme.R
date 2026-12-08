@@ -7,6 +7,8 @@ source("R/donnees.R")
 # Mêmes six couleurs et mêmes classes de même effectif que l'application (app.R)
 PALETTE <- c("#FFFFCC", "#C7E9B4", "#7FCDBB", "#41B6C4", "#2C7FB8", "#253494")
 IDF <- c("75", "77", "78", "91", "92", "93", "94", "95")
+# textes posés sur la carte (échelle, nord, numéros de l'encadré) en Arial, comme les titres
+update_geom_defaults("text", list(family = "Arial"))
 
 dep <- lire_couche("resultats/carte_interactive/data_departements.js")
 bornes <- unique(quantile(dep$score, seq(0, 1, length.out = 7), names = FALSE, type = 1))
@@ -31,9 +33,8 @@ echelle_nord <- function(emprise, km) {
   )
 }
 
-# Titre qui donne le résultat : les quatre premiers départements et les premiers hors Île-de-France
+# Titre qui donne le résultat, sous-titre avec les trois premiers départements hors Île-de-France
 classement <- dep[order(-dep$score), ]
-premiers <- head(classement$nom, 4)
 hors_idf <- head(classement$nom[!classement$dep %in% IDF], 3)
 titre <- "Les départements les plus favorables à un cabinet entourent Paris"
 sous_titre <- sprintf("Ergothérapie pédiatrique libérale. Hors Île-de-France, les mieux placés sont : %s, %s, %s", hors_idf[1], hors_idf[2], hors_idf[3])
@@ -46,9 +47,9 @@ carte <- ggplot(dep) +
   labs(
     title = titre,
     subtitle = sous_titre,
-    caption = "Encadré : Paris et la petite couronne. Sources : RPPS, DREES, Insee, FINESS. Calcul du 22/11/2026."
+    caption = paste0("Encadré : Paris et la petite couronne. Sources : RPPS, DREES, Insee, FINESS, IGN Admin Express. Calcul du ", jsonlite::fromJSON("resultats/carte_interactive/editions.json")$calcul, ".")
   ) +
-  theme_void(base_family = "sans") +
+  theme_void(base_family = "Arial") +
   theme(
     plot.title = element_text(face = "bold", size = 13, margin = margin(b = 4)),
     plot.subtitle = element_text(colour = "grey35", size = 10, margin = margin(b = 8)),
