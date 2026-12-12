@@ -277,7 +277,7 @@ server <- function(input, output, session) {
   output$histo <- renderPlot({
     v <- valeurs()[garder()]
     v <- v[!is.na(v)]
-    par(mar = c(2, 2.5, 0.5, 0.5), family = "sans", cex.axis = 0.75, mgp = c(1.5, 0.4, 0), tcl = -0.2, col.axis = "grey30", fg = "grey60")
+    par(mar = c(2, 2.5, 0.5, 0.5), family = "Arial", cex.axis = 0.75, mgp = c(1.5, 0.4, 0), tcl = -0.2, col.axis = "grey30", fg = "grey60")
     h <- hist(v, breaks = 24, plot = FALSE)
     x <- if (!is.na(choix())) valeurs()[choix()] else NA
     # chaque barre prend la couleur de sa classe sur la carte, la barre du territoire choisi est en rouge
@@ -338,7 +338,7 @@ server <- function(input, output, session) {
     besoin <- sapply(c("besoin_2026", "besoin_2030", "besoin_2035"), val)
     tend <- c(val("ergo_lib"), val("offre_tend_2030"), val("offre_tend_2035"))
     fige <- rep(val("ergo_lib"), 3)
-    par(mar = c(2.2, 3, 0.5, 0.5), family = "sans", cex.axis = 0.75, mgp = c(1.6, 0.4, 0), tcl = -0.2, col.axis = "grey30", fg = "grey60")
+    par(mar = c(2.2, 3, 0.5, 0.5), family = "Arial", cex.axis = 0.75, mgp = c(1.6, 0.4, 0), tcl = -0.2, col.axis = "grey30", fg = "grey60")
     yl <- range(c(besoin, tend, fige), na.rm = TRUE) * c(0.9, 1.1)
     plot(an, fige, type = "l", lty = 2, col = "grey50", ylim = yl, xlab = "", ylab = "", las = 1, xaxt = "n", bty = "n")
     grid(nx = NA, ny = NULL, col = "grey90", lty = 1)

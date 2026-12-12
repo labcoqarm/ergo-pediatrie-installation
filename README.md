@@ -39,7 +39,7 @@ Les données de l'application sont déjà dans `resultats/carte_interactive/` : 
 | Insee | Recensement 2022 (enfants par commune), Filosofi 2021 (niveau de vie), naissances 2008-2025, projections Omphale 2022 |
 | IGN | Admin Express (communes, intercommunalités, départements), ROUTE 500 (réseau routier) |
 
-Licences : RPPS, DREES, FINESS et Insee sous Licence Ouverte 2.0 (Etalab) ; Admin Express et ROUTE 500 de l'IGN sous Licence Ouverte 2.0. Les sources brutes (environ 1 Go) ne sont pas dans le dépôt : la chaîne les télécharge.
+Licences : RPPS, DREES, FINESS et Insee sous Licence Ouverte 2.0 (Etalab) ; Admin Express et ROUTE 500 de l'IGN sous Licence Ouverte 2.0. Fonds de carte : Plan IGN et photographies aériennes de la Géoplateforme IGN (Licence Ouverte 2.0), fond gris et imagerie Esri (conditions d'utilisation Esri, attribution affichée sur la carte). Les sources brutes (environ 1 Go) ne sont pas dans le dépôt : la chaîne les télécharge.
 
 ## Méthode
 
