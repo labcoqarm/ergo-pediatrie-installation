@@ -3,7 +3,7 @@
 library(shiny)
 library(leaflet)
 
-E <- charger("resultats/carte_interactive")
+E <- charger("docs/donnees")
 IDF <- c("75", "77", "78", "91", "92", "93", "94", "95")
 PALETTE <- c("#FFFFCC", "#C7E9B4", "#7FCDBB", "#41B6C4", "#2C7FB8", "#253494")
 GRIS <- "#D9D9D9"

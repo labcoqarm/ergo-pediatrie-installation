@@ -1,4 +1,4 @@
-# Carte du score départemental pour le README (figures/score_departements.png), à partir des fichiers de l'appli. Lancer depuis la racine du projet.
+# Carte du score départemental pour le README (figures/score_departements.png), à partir des données de l'appli (docs/donnees/). Lancer depuis la racine du projet.
 
 library(ggplot2)
 library(patchwork)
@@ -10,7 +10,7 @@ IDF <- c("75", "77", "78", "91", "92", "93", "94", "95")
 # textes posés sur la carte (échelle, nord, numéros de l'encadré) en Arial, comme les titres
 update_geom_defaults("text", list(family = "Arial"))
 
-dep <- lire_couche("resultats/carte_interactive/data_departements.js")
+dep <- lire_couche("docs/donnees", "dep")
 bornes <- unique(quantile(dep$score, seq(0, 1, length.out = 7), names = FALSE, type = 1))
 etiquettes <- paste(format(round(head(bornes, -1)), trim = TRUE), "à", format(round(bornes[-1]), trim = TRUE))
 dep$classe <- cut(dep$score, bornes, labels = etiquettes, include.lowest = TRUE)
@@ -47,7 +47,7 @@ carte <- ggplot(dep) +
   labs(
     title = titre,
     subtitle = sous_titre,
-    caption = paste0("Encadré : Paris et la petite couronne. Sources : RPPS, DREES, Insee, FINESS, IGN Admin Express. Calcul du ", jsonlite::fromJSON("resultats/carte_interactive/editions.json")$calcul, ".")
+    caption = paste0("Encadré : Paris et la petite couronne. Sources : RPPS, DREES, Insee, FINESS, IGN Admin Express. Calcul du ", jsonlite::fromJSON("docs/donnees/editions.json")$calcul, ".")
   ) +
   theme_void(base_family = "Arial") +
   theme(

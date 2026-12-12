@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BRUT = ROOT / "donnees" / "brut"
 CACHE = ROOT / "donnees" / "cache"
 OUT = ROOT / "resultats"
-WEB = OUT / "carte_interactive"
+WEB = ROOT / "donnees" / "carte_interactive"
 for _d in (BRUT, CACHE, OUT, WEB):
     _d.mkdir(parents=True, exist_ok=True)
 

@@ -27,7 +27,7 @@ install.packages(c("shiny", "leaflet", "sf", "jsonlite"))
 shiny::runApp()
 ```
 
-Les données de l'application sont déjà dans `resultats/carte_interactive/` : pas besoin de relancer la chaîne de calcul pour la consulter.
+Les données de l'application sont déjà dans `docs/donnees/`, les mêmes que pour la version en ligne : pas besoin de relancer la chaîne de calcul pour la consulter.
 
 ## Données
 
@@ -76,11 +76,11 @@ Premier lancement : environ 1 Go à télécharger et 5 à 10 minutes de calcul. 
 - `chaine/e2_base.py` : table communale et départementale, score départemental
 - `chaine/e3_routes.py` : temps de route entre communes
 - `chaine/e4_scores.py` : zones de chalandise, score communal, projections, intercommunalités
-- `chaine/e5_export.py` : fichiers de l'application
-- `chaine/lancer.py` : toute la chaîne dans l'ordre
+- `chaine/e5_export.py` : fichiers intermédiaires de la carte (`donnees/carte_interactive/`)
+- `chaine/lancer.py` : toute la chaîne dans l'ordre, données de la carte comprises
 - `app.R`, `R/donnees.R` : application Shiny
 - `outils/figure_readme.R` : carte de ce README
-- `outils/site_web.py` : données de la version web (`docs/donnees/`), publiée par GitHub Pages
-- `resultats/` : classements et projections en CSV, données de l'application
+- `outils/site_web.py` : données de la carte (`docs/donnees/`), lues par l'application Shiny et par la version en ligne
+- `resultats/` : classements et projections en CSV
 
 Armand Lecoq, novembre 2026.

@@ -1,4 +1,4 @@
-# Version web de l'appli pour GitHub Pages (docs/) : carte MapLibre en JavaScript, sans R dans le navigateur, ouverte en quelques secondes. Lancer depuis la racine du projet.
+# Données de la carte (docs/donnees/), lues par la page web de GitHub Pages et par l'appli Shiny. Lancé par chaine/lancer.py après e5_export.py.
 import gzip
 import json
 import re
@@ -10,8 +10,9 @@ import geopandas as gpd
 import numpy as np
 import shapely
 
-SOURCE = Path("resultats/carte_interactive")
-SORTIE = Path("docs/donnees")
+RACINE = Path(__file__).resolve().parent.parent
+SOURCE = RACINE / "donnees" / "carte_interactive"
+SORTIE = RACINE / "docs" / "donnees"
 ECHELLES = {"dep": "data_departements.js", "epci": "data_epci.js", "com": "data_communes.js"}
 
 
@@ -52,10 +53,10 @@ def voisins(n_com):
         raise RuntimeError("voisins.bin ne correspond pas aux communes de data_communes.js")
     ordre = np.argsort(i, kind="stable")
     debuts = np.searchsorted(i[ordre], np.arange(n_com + 1)).astype("<u4")
-    # compressé ici : GitHub Pages n'en compresse pas les octets, la page le décompresse
+    # compressé ici (date fixée pour un fichier identique à chaque passage) : GitHub Pages ne compresse pas ces octets, la page le décompresse
     f = SORTIE / "voisins.bin.gz"
-    f.write_bytes(gzip.compress(struct.pack("<I", n_com) + debuts.tobytes() + j[ordre].astype("<u2").tobytes() + w[ordre].tobytes(), 9))
-    print(f"  {f} : {n} liens, {f.stat().st_size / 1e6:.1f} Mo")
+    f.write_bytes(gzip.compress(struct.pack("<I", n_com) + debuts.tobytes() + j[ordre].astype("<u2").tobytes() + w[ordre].tobytes(), 9, mtime=0))
+    print(f"  {f.name} : {n} liens, {f.stat().st_size / 1e6:.1f} Mo")
 
 
 def main():
@@ -68,7 +69,7 @@ def main():
             n_com = len(g)
     voisins(n_com)
     shutil.copy(SOURCE / "editions.json", SORTIE / "editions.json")
-    print("Site écrit dans docs/. Test en local : python -m http.server -d docs, puis http://localhost:8000")
+    print("Données écrites dans docs/donnees/. Test de la page en local : python -m http.server -d docs, puis http://localhost:8000")
 
 
 if __name__ == "__main__":

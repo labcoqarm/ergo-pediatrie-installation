@@ -16,9 +16,10 @@ from pathlib import Path
 
 ICI = Path(__file__).parent
 sys.path.insert(0, str(ICI))
+sys.path.insert(0, str(ICI.parent / "outils"))
 import config as C
 
-SORTIES = [C.WEB / f for f in ("data_departements.js", "data_epci.js", "data_communes.js", "editions.json")]
+SORTIES = [C.WEB / f for f in ("data_departements.js", "data_epci.js", "data_communes.js", "editions.json")] + [ICI.parent / "docs" / "donnees" / "com_valeurs.json"]
 
 
 def empreinte():
@@ -48,6 +49,8 @@ def main():
         if not ok:
             print(f"\nArrêt à {nom}. Corriger le point signalé puis relancer.")
             return 1
+    print()
+    importlib.import_module("site_web").main()
     etat_path.write_text(json.dumps(dict(empreinte=signature, date=time.strftime("%d/%m/%Y %H:%M"))), encoding="utf-8")
     print(f"\nTerminé en {(time.time() - t0) / 60:.0f} min. Voir la carte : app.R dans RStudio, Run App.")
     return 0

@@ -1,5 +1,5 @@
 """
-e5 : fichiers lus par l'appli Shiny (resultats/carte_interactive/ : data_*.js, voisins.bin, editions.json).
+e5 : fichiers intermédiaires de la carte (donnees/carte_interactive/ : data_*.js, voisins.bin, editions.json), repris par outils/site_web.py.
 """
 import json
 import pickle

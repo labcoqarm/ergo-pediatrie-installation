@@ -1,11 +1,11 @@
-# Lecture des fichiers de resultats/carte_interactive (écrits par chaine/e5_export.py) et liste des indicateurs de chaque échelle.
+# Lecture des données de la carte (docs/donnees/, écrites par outils/site_web.py et partagées avec la version en ligne) et liste des indicateurs de chaque échelle.
 
-lire_couche <- function(f) {
-  txt <- readChar(f, file.size(f), useBytes = TRUE)
-  txt <- sub(";\\s*$", "", sub("^window\\.[A-Z_]+ = ", "", txt))
-  geo <- tempfile(fileext = ".geojson")
-  writeChar(txt, geo, eos = NULL, useBytes = TRUE)
-  g <- sf::st_read(geo, quiet = TRUE)
+lire_couche <- function(dossier, nom) {
+  g <- sf::st_read(file.path(dossier, paste0(nom, ".json")), quiet = TRUE)
+  v <- jsonlite::fromJSON(file.path(dossier, paste0(nom, "_valeurs.json")))
+  # contours et valeurs sont écrits dans le même ordre par outils/site_web.py
+  if (length(v[[1]]) != nrow(g)) stop("Contours et valeurs de ", nom, " ne correspondent pas")
+  g <- sf::st_sf(data.frame(v, check.names = FALSE), geometry = sf::st_geometry(g))
   # quelques polygones arrivent emballés dans une collection : leaflet refuse de les dessiner
   gc <- sf::st_is(g, "GEOMETRYCOLLECTION")
   if (any(gc)) {
@@ -25,7 +25,7 @@ indic <- function(...) {
 
 ECHELLES <- list(
   dep = list(
-    fichier = "data_departements.js", id = "dep", libelle = "nom_dep",
+    id = "dep", libelle = "nom_dep",
     indic = indic(
       c("score", "Score d'opportunité (0-100)", 1, "Concurrence 35 %, projection des enfants 25 %, revenus 15 %, croissance des ergos 10 %, structures adresseuses 15 %."),
       c("dens_lib_10k_enf", "Ergos libéraux pour 10 000 enfants", -1, "RPPS. Moins il y en a, moins il y a de concurrence."),
@@ -40,7 +40,7 @@ ECHELLES <- list(
       c("besoin_2035", "Besoin en ergos libéraux 2035", 0, "Enfants projetés × densité nationale actuelle d'ergos libéraux.")
     )),
   epci = list(
-    fichier = "data_epci.js", id = "epci", libelle = "nom_epci",
+    id = "epci", libelle = "nom_epci",
     indic = indic(
       c("score", "Score d'opportunité moyen (0-100)", 1, "Moyenne des scores communaux pondérée par le nombre d'enfants."),
       c("dens_lib_10k_enf", "Ergos libéraux pour 10 000 enfants", -1, "RPPS."),
@@ -54,7 +54,7 @@ ECHELLES <- list(
       c("enf22", "Enfants 0-17 ans (2022)", 0, "")
     )),
   com = list(
-    fichier = "data_communes.js", id = "codgeo", libelle = "nom",
+    id = "codgeo", libelle = "nom",
     indic = indic(
       c("score", "Score d'opportunité (0-100)", 1, "Concurrence 35 %, taille du marché 20 %, naissances 15 %, revenus 15 %, structures adresseuses 15 %, mesurés dans la zone de la commune (voir l'aide)."),
       c("apl_ergo_10k", "Ergos libéraux accessibles pour 10 000 enfants", -1, "Ergos de la zone, partagés avec les enfants de leur propre zone (méthode de l'APL de la DREES)."),
@@ -71,29 +71,23 @@ ECHELLES <- list(
 
 charger <- function(dossier) {
   for (e in names(ECHELLES)) {
-    f <- file.path(dossier, ECHELLES[[e]]$fichier)
-    if (!file.exists(f)) stop("Fichier absent : ", f)
-    g <- lire_couche(f)
+    g <- lire_couche(dossier, e)
     ECHELLES[[e]]$data <- g
     ECHELLES[[e]]$poly <- structure(leaflet:::polygonData(g), class = "polygones_prets")
     ECHELLES[[e]]$ids <- as.character(g[[ECHELLES[[e]]$id]])
     ECHELLES[[e]]$noms <- paste0(g[[ECHELLES[[e]]$libelle]], " (", g$dep, ")")
   }
-  # zone de chaque commune : n, puis les n départs, les n arrivées (base 0) et les n poids en centièmes
-  vb <- file.path(dossier, "voisins.bin")
-  if (file.exists(vb)) {
-    con <- file(vb, "rb")
-    n <- readBin(con, "integer", 1, size = 4, endian = "little")
-    i <- readBin(con, "integer", n, size = 4, endian = "little")
-    j <- readBin(con, "integer", n, size = 4, endian = "little")
-    w <- readBin(con, "integer", n, size = 1, signed = FALSE)
-    close(con)
-    if (max(i) < nrow(ECHELLES$com$data)) {
-      f <- factor(i + 1L, levels = seq_len(nrow(ECHELLES$com$data)))
-      ECHELLES$com$voisins <- split(j + 1L, f)
-      ECHELLES$com$poids <- split(w / 100, f)
-    }
-  }
+  # zone de chaque commune : nombre de communes, début de chaque zone, arrivées (base 0) sur 2 octets, poids en centièmes sur 1 octet
+  con <- gzfile(file.path(dossier, "voisins.bin.gz"), "rb")
+  n <- readBin(con, "integer", 1, size = 4, endian = "little")
+  debuts <- readBin(con, "integer", n + 1, size = 4, endian = "little")
+  j <- readBin(con, "integer", debuts[n + 1], size = 2, signed = FALSE, endian = "little")
+  w <- readBin(con, "integer", debuts[n + 1], size = 1, signed = FALSE)
+  close(con)
+  if (n != nrow(ECHELLES$com$data)) stop("voisins.bin.gz ne correspond pas aux communes de com.json")
+  f <- factor(rep(seq_len(n), diff(debuts)), levels = seq_len(n))
+  ECHELLES$com$voisins <- split(j + 1L, f)
+  ECHELLES$com$poids <- split(w / 100, f)
   ed <- jsonlite::fromJSON(file.path(dossier, "editions.json"))
   # les périodes changent avec les éditions DREES et INSEE
   d <- strsplit(ed$periode_drees, "-")[[1]]
