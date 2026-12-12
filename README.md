@@ -20,7 +20,7 @@ Projet personnel, octobre-novembre 2026.
 
 Elle montre chaque indicateur sur trois échelles (départements, intercommunalités, communes), avec un classement, une recherche, un filtre « hors Île-de-France » et, au clic sur un territoire, sa projection du besoin et de l'offre de 2026 à 2035. Pour une commune, la carte dessine aussi sa zone de chalandise.
 
-La [version en ligne](https://labcoqarm.github.io/ergo-pediatrie-installation/) tourne entièrement dans le navigateur (shinylive) : R et les données se téléchargent à la première ouverture, ce qui prend une à deux minutes. Pour la lancer sur son poste :
+La [version en ligne](https://labcoqarm.github.io/ergo-pediatrie-installation/) est une page web (MapLibre) qui reprend l'application Shiny : elle s'ouvre en quelques secondes, les communes et leurs zones ne se chargent qu'à la demande. Ses données sont préparées par `outils/site_web.py`. Pour lancer l'application Shiny sur son poste :
 
 ```r
 install.packages(c("shiny", "leaflet", "sf", "jsonlite"))
@@ -38,9 +38,8 @@ Les données de l'application sont déjà dans `resultats/carte_interactive/` : 
 | [FINESS](https://www.data.gouv.fr/fr/datasets/finess-extraction-du-fichier-des-etablissements/) | CAMSP, CMPP et SESSAD géolocalisés (structures qui orientent les enfants vers un ergothérapeute) |
 | Insee | Recensement 2022 (enfants par commune), Filosofi 2021 (niveau de vie), naissances 2008-2025, projections Omphale 2022 |
 | IGN | Admin Express (communes, intercommunalités, départements), ROUTE 500 (réseau routier) |
-| [Natural Earth](https://www.naturalearthdata.com/) | Pays voisins du fond « Carte simple » de l'application (domaine public) |
 
-Licences : RPPS, DREES, FINESS et Insee sous Licence Ouverte 2.0 (Etalab) ; Admin Express et ROUTE 500 de l'IGN sous Licence Ouverte 2.0 ; Natural Earth dans le domaine public. Les sources brutes (environ 1 Go) ne sont pas dans le dépôt : la chaîne les télécharge.
+Licences : RPPS, DREES, FINESS et Insee sous Licence Ouverte 2.0 (Etalab) ; Admin Express et ROUTE 500 de l'IGN sous Licence Ouverte 2.0. Les sources brutes (environ 1 Go) ne sont pas dans le dépôt : la chaîne les télécharge.
 
 ## Méthode
 
@@ -81,7 +80,7 @@ Premier lancement : environ 1 Go à télécharger et 5 à 10 minutes de calcul. 
 - `chaine/lancer.py` : toute la chaîne dans l'ordre
 - `app.R`, `R/donnees.R` : application Shiny
 - `outils/figure_readme.R` : carte de ce README
-- `outils/publier_site.R` : version web de l'application dans `docs/`, publiée par GitHub Pages
+- `outils/site_web.py` : données de la version web (`docs/donnees/`), publiée par GitHub Pages
 - `resultats/` : classements et projections en CSV, données de l'application
 
 Armand Lecoq, novembre 2026.

@@ -3,8 +3,7 @@
 library(shiny)
 library(leaflet)
 
-# la version web lit echelles.rds, préparé par outils/publier_site.R
-E <- if (file.exists("echelles.rds")) readRDS("echelles.rds") else charger("resultats/carte_interactive")
+E <- charger("resultats/carte_interactive")
 IDF <- c("75", "77", "78", "91", "92", "93", "94", "95")
 PALETTE <- c("#FFFFCC", "#C7E9B4", "#7FCDBB", "#41B6C4", "#2C7FB8", "#253494")
 GRIS <- "#D9D9D9"
@@ -20,9 +19,7 @@ ign <- function(couche, format) {
   paste0("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=", couche, "&STYLE=normal&FORMAT=", format, "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}")
 }
 # aucun de ces fonds ne demande de clé
-# « Carte simple » à la manière de Géoclip : mer bleu pâle, pays voisins gris, quelques villes, sans tuiles ; les fonds tuilés servent au zoom
 FONDS <- list(
-  "Carte simple" = NULL,
   "Plan IGN gris" = list(ign("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"), "© IGN Géoplateforme"),
   "Fond gris sans noms" = list("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", "Esri, HERE, Garmin, © contributeurs OpenStreetMap"),
   "Plan IGN" = list(ign("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"), "© IGN Géoplateforme"),
@@ -32,29 +29,10 @@ FONDS <- list(
 
 contours_dep <- sf::st_boundary(sf::st_geometry(E$dep$data))
 
-# pays voisins (Natural Earth, 1:50 M) et villes repères, pour la carte simple
-fichier_pays <- if (file.exists("fond_pays.geojson")) "fond_pays.geojson" else "resultats/carte_interactive/fond_pays.geojson"
-PAYS <- sf::st_read(fichier_pays, quiet = TRUE)
-NOMS_PAYS <- data.frame(
-  nom = c("Espagne", "Italie", "Suisse", "Allemagne", "Belgique", "Royaume-Uni", "Lux."),
-  lng = c(-2.5, 9.4, 7.9, 8.6, 4.6, -1.2, 6.15),
-  lat = c(42.3, 44.7, 46.85, 49.3, 50.75, 51.5, 49.85)
-)
-VILLES <- data.frame(
-  nom = c("Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Nantes", "Lille", "Strasbourg", "Rennes", "Montpellier", "Nice", "Rouen", "Dijon", "Orléans", "Clermont-Ferrand", "Limoges", "Poitiers", "Metz", "Caen", "Besançon", "Ajaccio", "Grenoble"),
-  lng = c(2.35, 4.84, 5.37, 1.44, -0.58, -1.55, 3.06, 7.75, -1.68, 3.88, 7.27, 1.10, 5.04, 1.91, 3.08, 1.26, 0.34, 6.18, -0.37, 6.02, 8.74, 5.72),
-  lat = c(48.86, 45.76, 43.30, 43.60, 44.84, 47.22, 50.63, 48.58, 48.11, 43.61, 43.70, 49.44, 47.32, 47.90, 45.78, 45.83, 46.58, 49.12, 49.18, 47.24, 41.93, 45.19)
-)
-
 css <- "
 * { font-family: Arial, Helvetica, sans-serif; box-sizing: border-box; }
 html, body { height: 100%; margin: 0; font-size: 14px; color: #111; }
 .tuiles-grises { filter: grayscale(1) contrast(0.85) brightness(1.06); }
-.leaflet-container { background: #d9e8f0; }
-.nom-ville { background: none; border: none; box-shadow: none; padding: 0 0 0 4px; font-size: 11px; font-weight: bold; color: #222; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
-.nom-ville::before { display: none; }
-.nom-pays { background: none; border: none; box-shadow: none; font-size: 11px; font-style: italic; color: #8a8a8a; }
-.nom-pays::before { display: none; }
 .app { display: flex; flex-direction: column; height: 100vh; }
 .barre { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 10px; background: #ececec; border-bottom: 1px solid #999; }
 .barre .titre { font-weight: bold; margin-right: 8px; }
@@ -211,12 +189,6 @@ server <- function(input, output, session) {
 
   output$carte <- renderLeaflet({
     leaflet(options = leafletOptions(preferCanvas = TRUE, zoomSnap = 0.5)) |>
-      addMapPane("pays", zIndex = 350) |>
-      addMapPane("villes", zIndex = 450) |>
-      addPolygons(data = PAYS, group = "pays", fillColor = "#eeeeec", fillOpacity = 1, color = "#ffffff", weight = 0.8, options = pathOptions(pane = "pays", interactive = FALSE)) |>
-      addLabelOnlyMarkers(data = NOMS_PAYS, lng = ~lng, lat = ~lat, label = ~nom, group = "pays", labelOptions = labelOptions(noHide = TRUE, direction = "center", className = "nom-pays")) |>
-      addCircleMarkers(data = VILLES, lng = ~lng, lat = ~lat, radius = 2.5, color = "#222", weight = 1, fillColor = "#fff", fillOpacity = 1, group = "villes", options = pathOptions(pane = "villes", interactive = FALSE)) |>
-      addLabelOnlyMarkers(data = VILLES, lng = ~lng, lat = ~lat, label = ~nom, group = "villes", labelOptions = labelOptions(noHide = TRUE, direction = "right", className = "nom-ville")) |>
       addScaleBar("bottomleft", scaleBarOptions(imperial = FALSE)) |>
       setView(2.4, 46.5, 6.5)
   })
@@ -224,15 +196,9 @@ server <- function(input, output, session) {
   observe({
     req(carte_prete(), input$fond)
     f <- FONDS[[input$fond]]
-    proxy <- leafletProxy("carte") |> clearGroup("fond")
-    # carte simple : pas de tuiles, pays voisins et villes repères ; sinon les tuiles prennent le relais
-    if (is.null(f)) {
-      proxy |> showGroup(c("pays", "villes"))
-    } else {
-      proxy |>
-        hideGroup(c("pays", "villes")) |>
-        addTiles(f[[1]], attribution = f[[2]], group = "fond", options = tileOptions(maxZoom = 19, className = if (input$fond == "Plan IGN gris") "tuiles-grises" else ""))
-    }
+    leafletProxy("carte") |>
+      clearGroup("fond") |>
+      addTiles(f[[1]], attribution = f[[2]], group = "fond", options = tileOptions(maxZoom = 19, className = if (input$fond == "Plan IGN gris") "tuiles-grises" else ""))
   })
 
   # polygones : dessinés une fois par échelle

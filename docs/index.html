@@ -1,28 +1,482 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shiny App</title>
-    <script
-      src="./shinylive/load-shinylive-sw.js"
-      type="module"
-    ></script>
-    <script type="module">
-      import { runExportedApp } from "./shinylive/shinylive.js";
-      runExportedApp({
-        id: "root",
-        appEngine: "r",
-        relPath: "",
-      });
-    </script>
-    <link rel="stylesheet" href="./shinylive/style-resets.css" />
-    <link rel="stylesheet" href="./shinylive/shinylive.css" />
-    
-  </head>
-  <body>
-    
-    <div style="height: 100vh; width: 100vw" id="root"></div>
-    
-  </body>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ergothérapie pédiatrique libérale</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+* { font-family: Arial, Helvetica, sans-serif; box-sizing: border-box; }
+html, body { height: 100%; margin: 0; font-size: 14px; color: #111; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+.barre { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 10px; background: #ececec; border-bottom: 1px solid #999; }
+.barre .titre { font-weight: bold; margin-right: 8px; }
+.barre button, .barre select, .barre input { border: 1px solid #888; border-radius: 0; background: #fff; height: 28px; padding: 2px 8px; font-size: 13px; }
+.barre button { cursor: pointer; }
+.barre button.actif { background: #222; color: #fff; border-color: #222; }
+.barre #indic { max-width: 270px; }
+.barre #cherche { width: 210px; }
+.barre .sep { width: 1px; height: 22px; background: #999; margin: 0 5px; }
+.corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 370px; }
+#carte { position: relative; height: 100%; }
+.panneau { overflow-y: auto; border-left: 1px solid #999; padding: 8px 12px 20px; }
+.panneau h2 { font-size: 18px; margin: 4px 0 2px; }
+.panneau h3 { font-size: 14px; margin: 16px 0 6px; padding-bottom: 2px; border-bottom: 1px solid #bbb; }
+.gris { color: #555; font-size: 12px; }
+.leg { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 2px 0; }
+.leg i { width: 18px; height: 12px; border: 1px solid #999; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t td { padding: 3px 4px; border-bottom: 1px solid #e2e2e2; }
+table.t td.n { text-align: right; white-space: nowrap; }
+table.t tr.lien { cursor: pointer; }
+table.t tr.lien:hover { background: #f2f2f2; }
+.fiche { border: 2px solid #C0143C; padding: 8px 10px; margin: 6px 0 4px; }
+.fiche .entete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fiche a { color: #111; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.jauge { height: 8px; background: #e2e2e2; min-width: 90px; }
+.jauge i { display: block; height: 100%; }
+.cle i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin: 0 4px 0 8px; }
+.etiquette { position: absolute; pointer-events: none; background: #fff; border: 1px solid #999; padding: 2px 6px; font-size: 12px; display: none; z-index: 5; }
+.attente { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: #fff; border: 1px solid #999; padding: 4px 10px; font-size: 13px; z-index: 5; display: none; }
+.fenetre { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: none; align-items: center; justify-content: center; z-index: 10; }
+.fenetre > div { background: #fff; border: 1px solid #666; max-width: 640px; max-height: 85vh; overflow-y: auto; padding: 14px 18px; }
+.fenetre h2 { font-size: 17px; margin: 0 0 8px; }
+.fenetre p { margin: 0 0 9px; line-height: 1.4; }
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-scale { font: 11px Arial, sans-serif; }
+@media (max-width: 900px) { .corps { grid-template-columns: 1fr; grid-template-rows: 55vh auto; } .panneau { border-left: 0; border-top: 1px solid #999; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="barre">
+    <span class="titre">Ergothérapie pédiatrique libérale</span>
+    <button id="e_dep" class="actif">Départements</button>
+    <button id="e_epci">Intercos</button>
+    <button id="e_com">Communes</button>
+    <span class="sep"></span>
+    <select id="indic"></select>
+    <button id="idf">Hors Île-de-France</button>
+    <span class="sep"></span>
+    <input id="cherche" list="noms" placeholder="Rechercher un territoire">
+    <datalist id="noms"></datalist>
+    <select id="fond"></select>
+    <select id="opacite"><option value="0.85">Aplats 85 %</option><option value="0.65">Aplats 65 %</option><option value="0.45">Aplats 45 %</option></select>
+    <button id="aide">Aide</button>
+  </div>
+  <div class="corps">
+    <div id="carte"><div class="etiquette" id="etiquette"></div><div class="attente" id="attente"></div></div>
+    <div class="panneau">
+      <div id="fiche"></div>
+      <h3 id="titre_indic"></h3>
+      <div class="gris" id="aide_indic"></div>
+      <div id="legende"></div>
+      <div id="histo"></div>
+      <h3>Classement</h3>
+      <div id="classement"></div>
+    </div>
+  </div>
+</div>
+<div class="fenetre" id="fenetre"><div>
+  <h2>Lire la carte</h2>
+  <p>La zone d'une commune regroupe les communes d'où viendraient les familles. Jusqu'à 10 min de voiture, elles comptent entièrement, puis de moins en moins, et plus du tout à 30 min (à 20 min, pour moitié). C'est l'APL de la DREES, étendue à 30 min pour des séances hebdomadaires. Cliquer sur une commune montre sa zone en rose.</p>
+  <p>Les couleurs forment six classes de même effectif. Le plus foncé est le plus favorable à une installation, ou le plus élevé pour la population et le nombre d'enfants.</p>
+  <p>Le score communal pèse la concurrence pour 35 %, les enfants pour 20 %, les naissances, le niveau de vie et les CAMSP, CMPP et SESSAD pour 15 % chacun, tous mesurés dans la zone. Les communes en gris ont moins de 2 000 enfants dans leur zone, trop peu pour un cabinet.</p>
+  <p>Le score départemental pèse la concurrence pour 35 %, l'évolution des enfants pour 25 %, le niveau de vie pour 15 %, la croissance des ergos pour 10 % et les CAMSP, CMPP et SESSAD pour 15 %.</p>
+  <p>La projection multiplie les enfants projetés (Omphale, corrigé par les naissances locales) par la densité nationale actuelle d'ergos libéraux. L'offre est soit figée, soit prolongée au rythme de la hausse récente du département.</p>
+  <p>Le RPPS ne dit pas qui travaille avec des enfants. Les PCO TND et les ergos étrangers près des frontières ne sont pas comptés, et la moyenne nationale n'est pas une norme médicale. Sur de petits effectifs, les évolutions en % s'envolent (de 1 à 13 ergos : +1 200 %).</p>
+  <p class="gris" id="sources"></p>
+  <p><button id="fermer_aide">Fermer</button></p>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+// mêmes réglages que l'appli R (app.R et R/donnees.R)
+const IDF = ["75", "77", "78", "91", "92", "93", "94", "95"];
+const PALETTE = ["#FFFFCC", "#C7E9B4", "#7FCDBB", "#41B6C4", "#2C7FB8", "#253494"];
+const GRIS = "#D9D9D9";
+const ROUGE = "#C0143C";
+const BLEU = "#2C7FB8";
+
+// clé, libellé, sens (1 : plus haut = plus favorable, -1 : plus bas = plus favorable, 0 : ni l'un ni l'autre), explication
+const ECHELLES = {
+  dep: {id: "dep", libelle: "nom_dep", indic: [
+    ["score", "Score d'opportunité (0-100)", 1, "Concurrence 35 %, projection des enfants 25 %, revenus 15 %, croissance des ergos 10 %, structures adresseuses 15 %."],
+    ["dens_lib_10k_enf", "Ergos libéraux pour 10 000 enfants", -1, "RPPS. Moins il y en a, moins il y a de concurrence."],
+    ["solde_tend_2035", "Solde ergos 2035 si la hausse continue", -1, "Offre prolongeant la hausse 2016-2024 moins besoin projeté. Négatif = manque."],
+    ["solde_const_2035", "Solde ergos 2035 à offre figée", -1, "Offre 2026 moins besoin 2035. Négatif = manque."],
+    ["evol_enf_24_35_pct", "Évolution des 0-14 ans 2024-2035 (%)", 1, "INSEE Omphale 2022, scénario central."],
+    ["revenu_med", "Niveau de vie médian (€)", 1, "Filosofi 2021. Les séances libérales ne sont pas remboursées."],
+    ["evol_lib_16_24_pct", "Croissance des ergos libéraux 2016-2024 (%)", -1, "DREES, libéraux et mixtes. Forte croissance = concurrence qui arrive. Sur de petits effectifs, les pourcentages s'envolent."],
+    ["adresseurs_10k_enf", "CAMSP, CMPP, SESSAD pour 10 000 enfants", 1, "FINESS."],
+    ["ergo_lib", "Ergos libéraux (nombre)", 0, ""],
+    ["enf22", "Enfants 0-17 ans (2022)", 0, ""],
+    ["besoin_2035", "Besoin en ergos libéraux 2035", 0, "Enfants projetés × densité nationale actuelle d'ergos libéraux."]
+  ]},
+  epci: {id: "epci", libelle: "nom_epci", indic: [
+    ["score", "Score d'opportunité moyen (0-100)", 1, "Moyenne des scores communaux pondérée par le nombre d'enfants."],
+    ["dens_lib_10k_enf", "Ergos libéraux pour 10 000 enfants", -1, "RPPS."],
+    ["solde_tend_2035", "Solde ergos 2035 si la hausse continue", -1, "Négatif = manque."],
+    ["solde_tend_pct", "Solde 2035 tendanciel (% du besoin)", -1, "Négatif = déficit."],
+    ["solde_const_2035", "Solde ergos 2035 à offre figée", -1, ""],
+    ["evol_enf_22_35_pct", "Évolution des 0-17 ans 2022-2035 (%)", 1, "Omphale départemental corrigé par les naissances locales."],
+    ["evol_nais_pct", "Naissances 2021-25 / 2011-15 (%)", 1, "État civil INSEE."],
+    ["revenu_med", "Niveau de vie médian (€)", 1, ""],
+    ["ergo_lib", "Ergos libéraux (nombre)", 0, ""],
+    ["enf22", "Enfants 0-17 ans (2022)", 0, ""]
+  ]},
+  com: {id: "codgeo", libelle: "nom", indic: [
+    ["score", "Score d'opportunité (0-100)", 1, "Concurrence 35 %, taille du marché 20 %, naissances 15 %, revenus 15 %, structures adresseuses 15 %, mesurés dans la zone de la commune (voir l'aide)."],
+    ["apl_ergo_10k", "Ergos libéraux accessibles pour 10 000 enfants", -1, "Ergos de la zone, partagés avec les enfants de leur propre zone (méthode de l'APL de la DREES)."],
+    ["couv_tend_2035", "Besoin 2035 couvert, hausse continue (%)", -1, "Moins de 100 % = déficit."],
+    ["couv_const_2035", "Besoin 2035 couvert, offre figée (%)", -1, "Moins de 100 % = déficit."],
+    ["enf_zone", "Enfants 0-17 ans dans la zone", 1, "La clientèle possible : enfants à moins de 10 min de route comptés entièrement, puis de moins en moins jusqu'à 30 min."],
+    ["ergo_zone", "Ergos libéraux dans la zone", -1, "La concurrence, comptée comme les enfants : entièrement jusqu'à 10 min, de moins en moins jusqu'à 30 min."],
+    ["evol_nais_pct", "Naissances 2021-25 / 2011-15 dans la zone (%)", 1, ""],
+    ["revenu_zone", "Niveau de vie médian dans la zone (€)", 1, ""],
+    ["adresseurs_zone", "CAMSP, CMPP, SESSAD dans la zone", 1, ""],
+    ["pop22", "Population 2022", 0, ""]
+  ]}
+};
+
+const ign = (couche, format) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${couche}&STYLE=normal&FORMAT=${format}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+// aucun de ces fonds ne demande de clé
+const FONDS = {
+  "Plan IGN gris": [ign("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"), "© IGN Géoplateforme", true],
+  "Fond gris sans noms": ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", "Esri, HERE, Garmin, © contributeurs OpenStreetMap", false],
+  "Plan IGN": [ign("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"), "© IGN Géoplateforme", false],
+  "Photo IGN": [ign("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg"), "© IGN Géoplateforme", false],
+  "Photo Esri": ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "Esri, Maxar", false]
+};
+
+const etat = {echelle: "dep", indic: "score", horsIdf: false, choix: null, opacite: 0.85};
+const donnees = {};
+let voisins = null;
+let zoneActuelle = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+function fmt(v) {
+  if (v == null || Number.isNaN(v)) return "–";
+  if (Math.abs(v) >= 1000) return Math.round(v).toLocaleString("fr-FR").replace(/ /g, " ");
+  return (Math.round(v * 10) / 10).toLocaleString("fr-FR");
+}
+const communes = n => `${n} ${n > 1 ? "communes" : "commune"}`;
+
+async function lireJson(f) {
+  const r = await fetch(f);
+  if (!r.ok) throw new Error(`${f} : erreur ${r.status}`);
+  return r.json();
+}
+
+// une échelle n'est chargée qu'à sa première ouverture : les 35 000 communes attendent qu'on les demande
+async function charger(e) {
+  if (donnees[e]) return donnees[e];
+  attendre(e === "com" ? "Chargement des communes (3 Mo)" : "Chargement");
+  const [formes, valeurs] = await Promise.all([lireJson(`donnees/${e}.json`), lireJson(`donnees/${e}_valeurs.json`)]);
+  const n = formes.features.length;
+  const def = ECHELLES[e];
+  donnees[e] = {formes, v: valeurs, n, noms: valeurs[def.libelle].map((x, i) => `${x} (${valeurs.dep[i]})`)};
+  map.addSource(e, {type: "geojson", data: formes, generateId: true});
+  map.addLayer({id: e, type: "fill", source: e, layout: {visibility: "none"}, paint: {"fill-color": ["coalesce", ["feature-state", "c"], GRIS], "fill-opacity": etat.opacite}}, "contours");
+  map.addLayer({id: e + "-trait", type: "line", source: e, layout: {visibility: "none"}, paint: {"line-color": "#ffffff", "line-width": e === "com" ? 0.2 : 0.6, "line-opacity": 0.8}}, "contours");
+  map.addLayer({id: e + "-zone", type: "fill", source: e, layout: {visibility: "none"}, paint: {"fill-color": ROUGE, "fill-opacity": ["case", [">=", ["coalesce", ["feature-state", "z"], -1], 0], ["+", 0.05, ["*", 0.35, ["coalesce", ["feature-state", "z"], 0]]], 0]}}, "contours");
+  map.addLayer({id: e + "-choix", type: "line", source: e, layout: {visibility: "none"}, paint: {"line-color": ROUGE, "line-width": 3, "line-opacity": ["case", ["boolean", ["feature-state", "choix"], false], 1, 0]}});
+  map.on("mousemove", e, ev => survol(ev, e));
+  map.on("mouseleave", e, () => { $("etiquette").style.display = "none"; map.getCanvas().style.cursor = ""; });
+  map.on("click", e, ev => { if (ev.features.length) choisir(ev.features[0].id, false); });
+  attendre(null);
+  return donnees[e];
+}
+
+function attendre(texte) {
+  $("attente").textContent = texte || "";
+  $("attente").style.display = texte ? "block" : "none";
+}
+
+function info() {
+  const ind = ECHELLES[etat.echelle].indic;
+  return ind.find(x => x[0] === etat.indic) || ind[0];
+}
+const valeurs = () => donnees[etat.echelle].v[info()[0]];
+const garde = i => !etat.horsIdf || !IDF.includes(donnees[etat.echelle].v.dep[i]);
+
+// six classes de même effectif (quantile de type 1 de R) ; foncé = plus favorable
+function bornes() {
+  const v = valeurs().filter((x, i) => x != null && garde(i)).sort((a, b) => a - b);
+  const n = v.length;
+  const b = [0, 1, 2, 3, 4, 5, 6].map(k => k === 0 ? v[0] : v[Math.ceil(n * k / 6) - 1]);
+  return [...new Set(b)];
+}
+const palette = () => info()[2] >= 0 ? PALETTE : PALETTE.slice().reverse();
+function classe(x, b) {
+  let k = b.filter(y => y <= x).length;
+  return Math.min(Math.max(k, 1), b.length - 1, 6);
+}
+
+function colorer() {
+  const d = donnees[etat.echelle], b = bornes(), pal = palette(), v = valeurs();
+  for (let i = 0; i < d.n; i++) {
+    map.setFeatureState({source: etat.echelle, id: i}, {c: v[i] == null ? GRIS : pal[classe(v[i], b) - 1]});
+  }
+  map.setPaintProperty(etat.echelle, "fill-opacity", etat.opacite);
+}
+
+function afficherEchelle() {
+  for (const e of Object.keys(ECHELLES)) {
+    const vis = e === etat.echelle ? "visible" : "none";
+    for (const s of ["", "-trait", "-zone", "-choix"]) if (map.getLayer(e + s)) map.setLayoutProperty(e + s, "visibility", vis);
+    $("e_" + e).classList.toggle("actif", e === etat.echelle);
+  }
+}
+
+async function changerEchelle(e) {
+  if (e === etat.echelle && donnees[e]) return;
+  await charger(e);
+  vider();
+  etat.echelle = e;
+  const ind = ECHELLES[e].indic;
+  if (!ind.some(x => x[0] === etat.indic)) etat.indic = "score";
+  $("indic").innerHTML = ind.map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join("");
+  $("indic").value = etat.indic;
+  $("noms").innerHTML = donnees[e].noms.map(x => `<option value="${esc(x)}">`).join("");
+  $("cherche").value = "";
+  afficherEchelle();
+  rafraichir();
+}
+
+function rafraichir() {
+  colorer();
+  panneau();
+}
+
+function survol(ev, e) {
+  if (!ev.features.length) return;
+  map.getCanvas().style.cursor = "pointer";
+  const t = $("etiquette");
+  t.textContent = donnees[e].noms[ev.features[0].id];
+  t.style.left = (ev.point.x + 12) + "px";
+  t.style.top = (ev.point.y + 12) + "px";
+  t.style.display = "block";
+}
+
+function vider() {
+  if (etat.choix != null) map.setFeatureState({source: etat.echelle, id: etat.choix}, {choix: false});
+  for (const j of zoneActuelle) map.removeFeatureState({source: "com", id: j}, "z");
+  zoneActuelle = [];
+  etat.choix = null;
+}
+
+async function choisir(i, zoomer) {
+  vider();
+  etat.choix = i;
+  map.setFeatureState({source: etat.echelle, id: i}, {choix: true});
+  if (zoomer) {
+    const bb = emprise(donnees[etat.echelle].formes.features[i].geometry);
+    map.fitBounds(bb, {maxZoom: 9, padding: 60});
+  }
+  if (etat.echelle === "com") {
+    await chargerVoisins();
+    const z = zone(i);
+    zoneActuelle = z.j;
+    z.j.forEach((j, k) => map.setFeatureState({source: "com", id: j}, {z: z.w[k]}));
+  }
+  panneau();
+}
+
+function emprise(g) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  const parcours = c => { if (typeof c[0] === "number") { b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[0]); b[3] = Math.max(b[3], c[1]); } else c.forEach(parcours); };
+  parcours(g.coordinates);
+  return [[b[0], b[1]], [b[2], b[3]]];
+}
+
+// zone de chaque commune (voisins.bin.gz, écrit par outils/site_web.py) : nombre de communes, débuts, arrivées sur 2 octets, poids en centièmes
+async function chargerVoisins() {
+  if (voisins) return;
+  attendre("Chargement des zones des communes (3 Mo)");
+  const r = await fetch("donnees/voisins.bin.gz");
+  if (!r.ok) throw new Error(`voisins.bin.gz : erreur ${r.status}`);
+  const brut = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const n = new DataView(brut).getUint32(0, true);
+  const debuts = new Uint32Array(brut.slice(4, 4 + 4 * (n + 1)));
+  const total = debuts[n];
+  const p = 4 + 4 * (n + 1);
+  voisins = {debuts, j: new Uint16Array(brut.slice(p, p + 2 * total)), w: new Uint8Array(brut.slice(p + 2 * total, p + 3 * total))};
+  attendre(null);
+}
+function zone(i) {
+  const a = voisins.debuts[i], b = voisins.debuts[i + 1];
+  return {j: Array.from(voisins.j.slice(a, b)), w: Array.from(voisins.w.slice(a, b), x => x / 100)};
+}
+
+function panneau() {
+  const [cle, nom, sens, aide] = info();
+  $("titre_indic").textContent = nom;
+  $("aide_indic").textContent = aide;
+  legende();
+  histo();
+  classement();
+  fiche();
+}
+
+function legende() {
+  const b = bornes(), pal = palette(), [cle, , sens] = info();
+  let h = "";
+  for (let k = 0; k < b.length - 1; k++) h += `<div class="leg"><i style="background:${pal[k]}"></i>${fmt(b[k])} à ${fmt(b[k + 1])}</div>`;
+  const petit = etat.echelle === "com" && ["score", "apl_ergo_10k", "evol_nais_pct", "revenu_zone", "couv_const_2035", "couv_tend_2035"].includes(cle);
+  h += `<div class="leg"><i style="background:${GRIS}"></i>${petit ? "Moins de 2 000 enfants dans la zone : marché trop petit" : "Sans donnée"}</div>`;
+  h += `<div class="gris">${sens < 0 ? "Foncé = valeur basse = plus favorable." : sens > 0 ? "Foncé = plus favorable." : "Foncé = valeur élevée."}</div>`;
+  $("legende").innerHTML = h;
+}
+
+// histogramme en 24 barres, chacune de la couleur de sa classe, celle du territoire choisi en rouge
+function histo() {
+  const v = valeurs().filter((x, i) => x != null && garde(i));
+  if (!v.length) { $("histo").innerHTML = ""; return; }
+  const lo = Math.min(...v), hi = Math.max(...v), nb = 24, pas = (hi - lo) / nb || 1;
+  const comptes = new Array(nb).fill(0);
+  v.forEach(x => comptes[Math.min(nb - 1, Math.floor((x - lo) / pas))]++);
+  const max = Math.max(...comptes), b = bornes(), pal = palette();
+  const x0 = etat.choix != null ? valeurs()[etat.choix] : null;
+  const L = 340, H = 100, l = L / nb;
+  let s = `<svg width="${L}" height="${H + 16}" viewBox="0 0 ${L} ${H + 16}">`;
+  comptes.forEach((c, k) => {
+    const milieu = lo + (k + 0.5) * pas;
+    const dedans = x0 != null && x0 >= lo + k * pas && (x0 < lo + (k + 1) * pas || k === nb - 1 && x0 <= hi);
+    const h = c / max * H;
+    s += `<rect x="${k * l + 0.5}" y="${H - h}" width="${l - 1}" height="${h}" fill="${dedans ? ROUGE : pal[classe(milieu, b) - 1]}"></rect>`;
+  });
+  s += `<text x="0" y="${H + 13}" font-size="10" fill="#555">${fmt(lo)}</text><text x="${L}" y="${H + 13}" font-size="10" fill="#555" text-anchor="end">${fmt(hi)}</text></svg>`;
+  $("histo").innerHTML = s;
+}
+
+function classement() {
+  const d = donnees[etat.echelle], v = valeurs(), sens = info()[2] || 1;
+  let idx = [];
+  for (let i = 0; i < d.n; i++) if (v[i] != null && garde(i) && (etat.echelle !== "com" || d.v.pop22[i] >= 2000)) idx.push(i);
+  idx.sort((a, b) => (v[b] - v[a]) * sens);
+  idx = idx.slice(0, 25);
+  let h = `<table class="t">` + idx.map((i, r) => `<tr class="lien" data-i="${i}"><td>${r + 1}</td><td>${esc(d.noms[i])}</td><td class="n">${fmt(v[i])}</td></tr>`).join("") + "</table>";
+  if (etat.echelle === "com") h += `<div class="gris">Communes de 2 000 habitants et plus.</div>`;
+  $("classement").innerHTML = h;
+  $("classement").querySelectorAll("tr.lien").forEach(tr => tr.addEventListener("click", () => choisir(+tr.dataset.i, true)));
+}
+
+function fiche() {
+  const i = etat.choix, f = $("fiche");
+  if (i == null) { f.innerHTML = `<div class="gris">Clique sur un territoire pour voir ses indicateurs et sa projection 2026-2035.</div>`; return; }
+  const e = etat.echelle, d = donnees[e], g = d.v, def = ECHELLES[e];
+  const sous = e === "dep" ? `Département ${g.dep[i]}` : e === "epci" ? `Intercommunalité, département ${g.dep[i]}` : `Commune ${g.codgeo[i]}, département ${g.dep[i]}`;
+  let zoneTexte = "";
+  if (e === "com" && voisins) {
+    const z = zone(i);
+    const somme = k => Math.round(z.j.reduce((s, j, n) => s + (g[k][j] || 0) * z.w[n], 0));
+    zoneTexte = `<p style="margin:6px 0 0">Zone de ${esc(g.nom[i])} (en rose sur la carte, plus foncé = plus proche) : ${communes(z.w.filter(w => w >= 1).length)} à moins de 10 min de route, ${communes(z.w.filter(w => w < 1).length)} entre 10 et 30 min. Comptés avec leur poids : ${fmt(somme("enf22"))} enfants de 0 à 17 ans, ${fmt(somme("ergo_lib"))} ergos libéraux.</p>`;
+  }
+  const ind = def.indic;
+  const positions = ind.filter(x => x[2] !== 0).map(([k, nom, s]) => {
+    const v = g[k][i];
+    if (v == null) return `<tr><td>${esc(nom)}</td><td></td><td class="n">–</td></tr>`;
+    const autres = g[k].filter(x => x != null);
+    // part des territoires strictement moins favorables : les ex aequo ne comptent pas
+    const r = 100 * autres.filter(x => s > 0 ? x < v : x > v).length / autres.length;
+    return `<tr><td>${esc(nom)}</td><td><div class="jauge"><i style="width:${Math.round(r)}%;background:${r >= 50 ? BLEU : ROUGE}"></i></div></td><td class="n">mieux que ${Math.round(r)} %</td></tr>`;
+  }).join("");
+  const tout = ind.map(([k, nom]) => `<tr><td>${esc(nom)}</td><td class="n">${fmt(g[k][i])}</td></tr>`).join("");
+  const val = k => g[k] ? g[k][i] : null;
+  f.innerHTML = `<div class="fiche"><div class="entete"><h2>${esc(g[def.libelle][i])}</h2><a id="fermer">fermer</a></div><div class="gris">${sous}</div>${zoneTexte}</div>
+    <h3>Besoin et offre d'ergos libéraux</h3>${projection(val)}
+    <div class="gris cle"><i style="background:${ROUGE}"></i>besoin<i style="background:${BLEU}"></i>offre si la hausse continue<i style="background:#888"></i>offre figée</div>
+    <div class="gris" style="margin-top:6px">Enfants 0-17 ans : ${fmt(val("enf22"))} en 2022, ${fmt(val("enf2030"))} en 2030, ${fmt(val("enf2035"))} en 2035.</div>
+    <h3>Comparaison avec les autres territoires</h3><div class="gris">« Mieux que 80 % » : plus favorable à une installation que 80 % des territoires.</div><table class="t">${positions}</table>
+    <h3>Toutes les données</h3><table class="t">${tout}</table>`;
+  $("fermer").addEventListener("click", () => { vider(); panneau(); });
+}
+
+// besoin, offre prolongée et offre figée en 2026, 2030 et 2035
+function projection(val) {
+  const an = [2026, 2030, 2035];
+  const besoin = [val("besoin_2026"), val("besoin_2030"), val("besoin_2035")];
+  const tend = [val("ergo_lib"), val("offre_tend_2030"), val("offre_tend_2035")];
+  const fige = [val("ergo_lib"), val("ergo_lib"), val("ergo_lib")];
+  const tous = [...besoin, ...tend, ...fige].filter(x => x != null);
+  if (!tous.length) return "";
+  let lo = Math.min(...tous) * 0.9, hi = Math.max(...tous) * 1.1;
+  if (hi === lo) { lo -= 1; hi += 1; }
+  const L = 340, H = 130, g = 34, X = a => g + (a - 2026) / 9 * (L - g - 22), Y = v => 8 + (hi - v) / (hi - lo) * (H - 28);
+  const ligne = (s, couleur, tirets, points) => {
+    const p = an.map((a, k) => s[k] == null ? null : [X(a), Y(s[k])]).filter(Boolean);
+    if (!p.length) return "";
+    let r = `<polyline points="${p.map(q => q.join(",")).join(" ")}" fill="none" stroke="${couleur}" stroke-width="1.6"${tirets ? ' stroke-dasharray="4 3"' : ""}></polyline>`;
+    if (points) r += p.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="${couleur}"></circle>`).join("");
+    return r;
+  };
+  let s = `<svg width="${L}" height="${H}" viewBox="0 0 ${L} ${H}">`;
+  for (let k = 0; k <= 3; k++) {
+    const v = lo + (hi - lo) * k / 3;
+    s += `<line x1="${g}" x2="${L - 22}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e5e5e5"></line><text x="${g - 4}" y="${Y(v) + 3}" font-size="10" fill="#555" text-anchor="end">${fmt(v)}</text>`;
+  }
+  an.forEach(a => { s += `<text x="${X(a)}" y="${H - 4}" font-size="10" fill="#555" text-anchor="middle">${a}</text>`; });
+  s += ligne(fige, "#888", true, false) + ligne(besoin, ROUGE, false, true) + ligne(tend, BLEU, false, true) + "</svg>";
+  return s;
+}
+
+function sources(ed) {
+  const v = k => ed[k] == null ? "?" : String(ed[k]).replace(".", ",");
+  const an = k => v(k).replace(/.*(\d{4})-\d{2}-\d{2}$/, "$1");
+  $("sources").textContent = `Sources : RPPS (${v("rpps")}), FINESS (${v("finess")}), DREES (${v("periode_drees")}), INSEE ${v("population")}, ${v("revenus")}, naissances ${v("periode_naissances")}, ${v("omphale")}, IGN Admin Express ${an("adminexpress")} et ROUTE 500 ${an("route500")}. Calcul du ${v("calcul")} ; densité nationale de référence ${v("densite_ref")} ergos libéraux pour 10 000 enfants. Fond de carte : IGN ou Esri.`;
+  // les périodes changent avec les éditions DREES et INSEE
+  const n = ed.periode_naissances.split("-").map(Number);
+  const nais = `${n[0]}-${String(n[1] % 100).padStart(2, "0")} / ${n[0] - 10}-${String((n[1] - 10) % 100).padStart(2, "0")}`;
+  for (const e of Object.values(ECHELLES)) for (const x of e.indic) for (const k of [1, 3]) x[k] = x[k].replace("2016-2024", ed.periode_drees).replace("2021-25 / 2011-15", nais);
+}
+
+function changerFond(nom) {
+  const f = FONDS[nom];
+  if (map.getLayer("tuiles")) map.removeLayer("tuiles");
+  if (map.getSource("tuiles")) map.removeSource("tuiles");
+  map.addSource("tuiles", {type: "raster", tiles: [f[0]], tileSize: 256, maxzoom: 19, attribution: f[1]});
+  // tuiles sous toutes les couches de la carte
+  map.addLayer({id: "tuiles", type: "raster", source: "tuiles", paint: f[2] ? {"raster-saturation": -1, "raster-contrast": -0.15, "raster-brightness-min": 0.06} : {}}, map.getStyle().layers[1].id);
+}
+
+const map = new maplibregl.Map({
+  container: "carte",
+  style: {version: 8, sources: {}, layers: [{id: "fond", type: "background", paint: {"background-color": "#ffffff"}}]},
+  bounds: [[-5.2, 41.3], [9.6, 51.1]],
+  fitBoundsOptions: {padding: 20},
+  attributionControl: false
+});
+map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: "INSEE, DREES, RPPS"}));
+map.addControl(new maplibregl.NavigationControl({showCompass: false}), "top-left");
+map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-left");
+
+map.on("load", async () => {
+  sources(await lireJson("donnees/editions.json"));
+  // contours des départements, au-dessus de toutes les échelles
+  const dep = await lireJson("donnees/dep.json");
+  map.addSource("contours", {type: "geojson", data: dep});
+  map.addLayer({id: "contours", type: "line", source: "contours", paint: {"line-color": "#333", "line-width": 0.8, "line-opacity": 0.9}});
+  $("fond").innerHTML = Object.keys(FONDS).map(k => `<option>${k}</option>`).join("");
+  changerFond("Plan IGN gris");
+  await changerEchelle("dep");
+});
+
+$("e_dep").addEventListener("click", () => changerEchelle("dep"));
+$("e_epci").addEventListener("click", () => changerEchelle("epci"));
+$("e_com").addEventListener("click", () => changerEchelle("com"));
+$("indic").addEventListener("change", ev => { etat.indic = ev.target.value; rafraichir(); });
+$("idf").addEventListener("click", () => { etat.horsIdf = !etat.horsIdf; $("idf").classList.toggle("actif", etat.horsIdf); rafraichir(); });
+$("opacite").addEventListener("change", ev => { etat.opacite = +ev.target.value; map.setPaintProperty(etat.echelle, "fill-opacity", etat.opacite); });
+$("fond").addEventListener("change", ev => changerFond(ev.target.value));
+$("cherche").addEventListener("change", ev => {
+  const i = donnees[etat.echelle].noms.indexOf(ev.target.value);
+  if (i >= 0) choisir(i, true);
+});
+$("aide").addEventListener("click", () => { $("fenetre").style.display = "flex"; });
+$("fermer_aide").addEventListener("click", () => { $("fenetre").style.display = "none"; });
+$("fenetre").addEventListener("click", ev => { if (ev.target === $("fenetre")) $("fenetre").style.display = "none"; });
+// une erreur de chargement s'affiche sur la carte au lieu de passer inaperçue
+window.addEventListener("unhandledrejection", ev => attendre("Erreur : " + (ev.reason && ev.reason.message || ev.reason)));
+</script>
+</body>
 </html>
